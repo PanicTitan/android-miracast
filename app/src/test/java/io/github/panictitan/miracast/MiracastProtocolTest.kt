@@ -359,6 +359,7 @@ class MiracastProtocolTest {
             deviceName = "TabS6",
             edidWidth = 1920,
             edidHeight = 1200,
+            streamPreset = "game_mode",
             lowLatencyBaselineOnly = true,
             videoCodecProfile = "h264_cbp_fast"
         )
@@ -384,7 +385,7 @@ class MiracastProtocolTest {
         val fallbackCbpTokens = tuples[1].trim().split(' ')
         assertEquals("02", highTokens[2])
         assertEquals("FF", highTokens[3]) // Level 5.2 (FF) for 2000x1200@60/90/120Hz VFR
-        assertEquals("01", highTokens[10]) // Quality Mode VFR without frame skipping
+        assertEquals("1F", highTokens[10]) // Quality Mode VFR without frame skipping
         assertEquals("01", fallbackCbpTokens[0])
         assertEquals("FF", fallbackCbpTokens[1])
 
@@ -394,7 +395,7 @@ class MiracastProtocolTest {
             "192.168.49.1"
         )
         assertTrue(mixedCaseResp.contains("wfd_presentation_URL: rtsp://192.168.49.1/wfd1.0/streamid=0 none\r\n"))
-        assertTrue(mixedCaseResp.contains("wfd_client_rtp_ports: RTP/AVP/UDP;unicast 19000 0 mode=play\r\n"))
+        assertTrue(mixedCaseResp.contains("wfd_client_rtp_ports: RTP/AVP/UDP;unicast 19000 19001 mode=play\r\n"))
         assertTrue(mixedCaseResp.contains("intel_sink_device_URL: https://localhost/\r\n"))
     }
 
@@ -611,7 +612,7 @@ class MiracastProtocolTest {
         assertEquals(UibcClient.HID_TYPE_MULTITOUCH, packets[1][5].toInt() and 0xFF)
         assertEquals(0x13, packets[1][9].toInt() and 0xFF)
 
-        // 2. Stylus InRange -> Mouse must prepend Stylus flags=0 packet before 4-byte No-Report-ID Boot Mouse report (9 + 4 = 13 -> padded to 14 bytes per Section 4.11.1)
+        // 2. Stylus InRange -> Mouse must prepend Stylus flags=0 packet before 6-byte Report ID 0x28 Mouse report (9 + 6 = 15 -> padded to 16 bytes)
         client.sendStylusReport(flags = 0x10, x = 5000, y = 6000, pressure = 0, tiltX = 0, tiltY = 0, scanTime100Us = 300)
         packets.clear()
         client.sendMouseReport(buttons = 1, dx = 12, dy = -4, vWheel = 0, hWheel = 0)
@@ -619,10 +620,11 @@ class MiracastProtocolTest {
         assertEquals(UibcClient.HID_TYPE_GESTURE, packets[0][5].toInt() and 0xFF)
         assertEquals(0x00, packets[0][10].toInt() and 0xFF)
         assertEquals(UibcClient.HID_TYPE_MOUSE, packets[1][5].toInt() and 0xFF)
-        assertEquals(14, packets[1].size)
-        assertEquals(4, ((packets[1][7].toInt() and 0xFF) shl 8) or (packets[1][8].toInt() and 0xFF)) // HID payload length remains 4
-        assertEquals(0x01, packets[1][9].toInt() and 0xFF) // buttons byte at index 9 (no Report ID)
-        assertEquals(12, packets[1][10].toInt())           // dx at index 10
+        assertEquals(16, packets[1].size)
+        assertEquals(6, ((packets[1][7].toInt() and 0xFF) shl 8) or (packets[1][8].toInt() and 0xFF)) // HID payload length is 6
+        assertEquals(0x28, packets[1][9].toInt() and 0xFF) // Report ID 0x28
+        assertEquals(0x01, packets[1][10].toInt() and 0xFF) // buttons byte at index 10
+        assertEquals(12, packets[1][11].toInt())           // dx at index 11
 
         // 3. Keyboard Right-Ctrl modifier bit (0xE4 -> 0x10) in 8-byte No-Report-ID Boot Keyboard report (9 + 8 = 17 -> padded to 18 bytes) and Consumer Control tap
         packets.clear()
@@ -734,7 +736,7 @@ class MiracastProtocolTest {
         assertEquals(120, SinkPreferences.Snapshot(refreshHzPreset = "custom", customHz = 120).resolveTargetRefreshHz())
         assertEquals(144, SinkPreferences.Snapshot(refreshHzPreset = "custom", customHz = 999).resolveTargetRefreshHz())
         assertTrue(SinkPreferences.Snapshot().statsShowFps)
-        assertTrue(SinkPreferences.Snapshot().statsShowCodec)
+        assertFalse(SinkPreferences.Snapshot().statsShowCodec)
         assertTrue(SinkPreferences.Snapshot().statsShowBattery)
         assertTrue(SinkPreferences.Snapshot().oledBurnInGuard)
     }
@@ -951,7 +953,13 @@ class MiracastProtocolTest {
         assertEquals(0x2C, aMapping.second) // Space
         client.sendGamepadButton(aMapping.first, aMapping.second, pressed = true)
         assertFalse(packets.any { (it[5].toInt() and 0xFF) == UibcClient.HID_TYPE_JOYSTICK })
+        assertTrue(packets.any { (it[5].toInt() and 0xFF) == UibcClient.HID_TYPE_MOUSE && (it[9].toInt() and 0xFF) == 0x2B })
+
+        packets.clear()
+        client.setControllerMode("emulate_kb_mouse")
+        client.sendGamepadButton(aMapping.first, aMapping.second, pressed = true)
         assertTrue(packets.any { (it[5].toInt() and 0xFF) == UibcClient.HID_TYPE_KEYBOARD && it.size == 18 && (it[11].toInt() and 0xFF) == 0x2C })
+        client.setControllerMode("auto")
 
         packets.clear()
         client.setNegotiatedCapsForTest(
@@ -1051,7 +1059,7 @@ class MiracastProtocolTest {
         assertTrue(maxResp.contains("microsoft_format_change_capability: none\r\n"))
         assertTrue(maxResp.contains("microsoft_rtcp_capability: supported\r\n"))
         assertTrue(maxResp.contains("wfd_audio_codecs: AAC 00000001 00\r\n"))
-        assertTrue(maxResp.contains("input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB"))
+        assertTrue(maxResp.contains("input_category_list=HIDC;generic_cap_list=none;hidc_cap_list=Mouse/USB, SingleTouch/USB, MultiTouch/USB, Gesture/USB, RemoteControl/USB"))
         // Strict Single-Option mode keeps 1 WFD1 tuple (High Profile 02) & locks bitmasks, while WFD2 retains HEVC (02) + H.264 CHP (04)
         val maxVLine = maxResp.lines().first { it.startsWith("wfd_video_formats:") }.substringAfter(':').trim()
         assertFalse(maxVLine.contains(","))
@@ -1202,8 +1210,10 @@ class MiracastProtocolTest {
         assertEquals(1920 to 1080, SinkPreferences.computeNearestMiracastResolution(2400, 1080))
         assertEquals(1920 to 1200, SinkPreferences.computeNearestMiracastResolution(2000, 1200))
         assertEquals(2560 to 1600, SinkPreferences.computeNearestMiracastResolution(2560, 1600))
+        val mPhone2712 = RtspSessionEngine.resolveSingleCapabilityMasks(2712, 1220, 120)
+        assertEquals("000080000000", mPhone2712.vesa2) // WFD2 Table 72 bit 31 = 2560x1440p60
         val mPhone2560 = RtspSessionEngine.resolveSingleCapabilityMasks(2560, 1152, 120)
-        assertEquals("000080000000", mPhone2560.vesa2) // WFD2 Table 72 bit 31 = 2560x1440p60
+        assertEquals("000000010100", mPhone2560.cea2) // 2560x1152 snaps to 1920x1080p60
 
         // 3. EDID VRR toggle (Continuous Frequency bit0 of byte 24)
         val b0VrrOn = EdidBuilder.buildBaseBlock(3840, 2400, 60, "TabS6", vrrEnabled = true)
@@ -1428,7 +1438,7 @@ class MiracastProtocolTest {
         )
         assertTrue(
             compositeAllResp.contains(
-                "wfd_uibc_capability: input_category_list=GENERIC, HIDC;generic_cap_list=none;" +
+                "wfd_uibc_capability: input_category_list=HIDC;generic_cap_list=none;" +
                     "hidc_cap_list=Mouse/USB, SingleTouch/USB, MultiTouch/USB, Gesture/USB, RemoteControl/USB;port=none\r\n"
             )
         )
@@ -1441,7 +1451,7 @@ class MiracastProtocolTest {
         )
         assertTrue(
             compositeHidResp.contains(
-                "wfd_uibc_capability: input_category_list=GENERIC, HIDC;generic_cap_list=none;" +
+                "wfd_uibc_capability: input_category_list=HIDC;generic_cap_list=none;" +
                     "hidc_cap_list=Keyboard/USB, Mouse/USB, SingleTouch/USB, MultiTouch/USB, Gesture/USB, RemoteControl/USB;port=none\r\n"
             )
         )
@@ -1519,9 +1529,9 @@ class MiracastProtocolTest {
         assertEquals(0x3A, packets[2][12].toInt() and 0xFF) // F1 usage at key[0]
         assertEquals(0x08, packets[4][10].toInt() and 0xFF) // Left Win modifier bit at byte 1
 
-        // ABNT2 '/' (0x87) normalizes to standard USB HID '/' (0x38) instead of clamping to Context Menu (0x65)
+        // ABNT2 Ctrl+'/' (0x87) routes via HIDC and normalizes to standard USB HID '/' (0x38) instead of clamping to Context Menu (0x65)
         packets.clear()
-        client.sendKeyboardHidReport(modifiersMask = 0, hidUsageId = 0x87, pressed = true, genericKeyCode = 0)
+        client.sendKeyboardHidReport(modifiersMask = 0x01, hidUsageId = 0x87, pressed = true, genericKeyCode = 0)
         client.sendKeyboardHidReport(modifiersMask = 0, hidUsageId = 0x87, pressed = false, genericKeyCode = 0)
         assertEquals(2, packets.size)
         assertEquals(0x38, packets[0][12].toInt() and 0xFF)
@@ -1932,7 +1942,9 @@ class MiracastProtocolTest {
         client.setControllerMode("emulate_kb_mouse")
         client.sendGamepadButton(r2.first, r2.second, pressed = true)
         assertEquals(1, padPackets.size)
-        assertEquals(0x00, padPackets[0][1].toInt() and 0xFF) // Emulated keyboard key
+        assertEquals(0x01, padPackets[0][1].toInt() and 0xFF) // HIDC category
+        assertEquals(UibcClient.HID_TYPE_MOUSE, padPackets[0][5].toInt() and 0xFF)
+        assertEquals(0x29, padPackets[0][9].toInt() and 0xFF) // Emulated keyboard key on composite 0x01
 
         padPackets.clear()
         client.setControllerMode("auto")
@@ -1948,7 +1960,9 @@ class MiracastProtocolTest {
         )
         client.sendGamepadButton(dpadUp.first, dpadUp.second, pressed = true)
         assertEquals(1, padPackets.size)
-        assertEquals(0x00, padPackets[0][1].toInt() and 0xFF) // Fallback when hidcJoystick=false
+        assertEquals(0x01, padPackets[0][1].toInt() and 0xFF) // HIDC category
+        assertEquals(UibcClient.HID_TYPE_KEYBOARD, padPackets[0][5].toInt() and 0xFF)
+        assertEquals(0x29, padPackets[0][9].toInt() and 0xFF) // Emulated keyboard fallback when hidcJoystick=false
 
         padPackets.clear()
         client.setControllerMode("hidc_gamepad")
@@ -2232,7 +2246,8 @@ class MiracastProtocolTest {
         demuxer.processUdpDatagram(f2Datagram, f2Datagram.size)
         assertEquals(2, flushedFrames.size)
         assertEquals(0, idrTriggers)
-        assertTrue(flushedFrames[0].first.copyOfRange(flushedFrames[0].first.size - tailTag.size, flushedFrames[0].first.size).contentEquals(tailTag))
+        val tailOffset = flushedFrames[0].first.size - 184
+        assertTrue(flushedFrames[0].first.copyOfRange(tailOffset, tailOffset + tailTag.size).contentEquals(tailTag))
 
         // 2. Bounded PES (pesPacketLen = 300 > 184B received) must NOT be flushed even at 25 ms idle
         flushedFrames.clear()
@@ -2637,7 +2652,9 @@ class MiracastProtocolTest {
         assertEquals(DockPlacement.MAIN, layoutWithCustom.placementOf("custom_1"))
         assertEquals(DockPlacement.HIDDEN, layoutWithCustom.placementOf("custom_3"))
         val prunedAfterDelete = ShortcutDockConfig.parse(layoutWithCustom.serialize(), listOf(decodedCmds[1]))
-        assertNull(prunedAfterDelete.placementOf("custom_1"))
+        assertFalse("custom_1" in prunedAfterDelete.mainIds)
+        assertFalse("custom_1" in prunedAfterDelete.moreIds)
+        assertFalse("custom_1" in prunedAfterDelete.hiddenIds)
         assertEquals(DockPlacement.HIDDEN, prunedAfterDelete.placementOf("custom_3"))
 
         try {
