@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Wireless monitor bezel -->
+    <path
+        android:fillColor="#1A000000"
+        android:pathData="M31,33 L77,33 Q80,33 80,36 L80,64 Q80,67 77,67 L31,67 Q28,67 28,64 L28,36 Q28,33 31,33 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
+
+    <!-- Stand stem & base -->
+    <path
+        android:pathData="M54,67 L54,75 M41,75 L67,75"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
+
+    <!-- Cast signal dot + arcs -->
+    <path
+        android:fillColor="#FF60A5FA"
+        android:pathData="M34.5,59.5 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <path
+        android:pathData="M37,52.5 A7,7 0 0,1 44,59.5"
+        android:strokeColor="#FF93C5FD"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+    <path
+        android:pathData="M37,46.5 A13,13 0 0,1 50,59.5"
+        android:strokeColor="#FFBFDBFE"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+</vector>
+

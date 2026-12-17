@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Android Miracast</string>
+    <string name="qs_tile_label">Tela Miracast</string>
+    <string name="notif_channel_name">Tela Sem Fio Miracast</string>
+    <string name="notif_title">Android Miracast Ativo</string>
+    <string name="notif_text">Pronto para conexão sem fio do Windows (Win + K)</string>
+
+    <string name="adb_pairing_channel_name">Pareamento ADB Sem Fio Integrado</string>
+    <string name="adb_pairing_searching_title">Procurando Depuração Sem Fio</string>
+    <string name="adb_pairing_searching_text">Abra Opções do Desenvolvedor -> Depuração sem fio -> Parear dispositivo com código</string>
+    <string name="adb_pairing_found_title">Pareamento de Depuração Sem Fio pronto</string>
+    <string name="adb_pairing_code_label">Código de pareamento de 6 dígitos</string>
+    <string name="adb_pairing_enter_code_action">Inserir código de pareamento</string>
+    <string name="adb_pairing_working_title">Pareando via SPAKE2…</string>
+    <string name="adb_pairing_success_title">Depuração Sem Fio pareada</string>
+    <string name="adb_pairing_failed_title">Falha no pareamento da Depuração Sem Fio</string>
+    <string name="adb_pairing_timeout_title">Tempo limite do pareamento ADB</string>
+    <string name="adb_pairing_timeout_text">Busca interrompida; toque em Tentar novamente com a janela de pareamento aberta</string>
+    <string name="adb_pairing_stop">Parar</string>
+    <string name="adb_pairing_retry">Tentar novamente</string>
+</resources>

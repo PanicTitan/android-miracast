@@ -1,0 +1,3 @@
+-keep class io.github.panictitan.miracast.shizuku.** { *; }
+-keep class io.github.panictitan.miracast.adb.** { *; }
+-keep class org.lsposed.hiddenapibypass.** { *; }
