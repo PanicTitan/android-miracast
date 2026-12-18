@@ -1,0 +1,29 @@
+# Gradle / Android build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+*/build/
+.cxx/
+captures/
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+
+# Packaged binaries & signing/debug artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.jks
+*.keystore
+*.hprof
+*.log
+
+# OS / Scratch
+.DS_Store
+Thumbs.db
